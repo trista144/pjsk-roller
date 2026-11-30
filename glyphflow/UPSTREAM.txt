@@ -1,0 +1,35 @@
+Upstream: https://github.com/trista144/pjsk-roller
+Commit: 8386d74c0aeca16d4b8e2ccc94f64e317545489c
+File: profile.html
+Original file SHA256: 62c52f98eea95b05d3eef25b868a0a85a9e163752fd5b9acd7dd98f50d53b9f3
+
+The repository-root profile.html integrates this adaptation of the upstream
+personal-profile page. The 33-colour reference view, image transforms,
+palette controls and character-pixel functions are retained in a workbench
+with composition, fitting and archive panels.
+
+The repository-root glyphflow-background.js extends the upstream four-connected
+edge flood into a fixed set of multiple background colours and clears alpha.
+It retains enclosed same-colour regions. This is colour-based background
+simplification, not an AI segmentation model.
+
+PjskRollerBridge.getInput() exposes source-image settings for compatibility.
+getRenderedInput() exports the clean current 1803x800 artwork as RGBA PNG:
+current view mode, transforms and background removal are baked into the pixels;
+grids, guides, focus highlights, split dividers and removal diagnostics are not.
+Current-view API requests preserve those pixels instead of applying source
+transforms or background removal again. Image lifecycle and rendered-revision
+events invalidate preparation tokens only when the actual target changes.
+
+The browser workbench remains static and adds no JavaScript dependencies.
+It supports multicolour removal, raw-colour picking, clean PNG downloads,
+IndexedDB archives and JSON project import/export without Python.
+glyphflow-bridge.js enables automatic multilayer fitting only on a same-origin
+loopback page served by glyphflow/serve_glyphflow.py. Opening a static hosted
+page or a file URL does not run the Python fitting API.
+Sibling navigation links are retained from upstream. Python defaults, fonts,
+profiles and templates are packaged in glyphflow/; the HTML and three browser
+scripts are served from the repository root.
+
+No upstream license was asserted or added by this adaptation; source attribution
+and the exact upstream revision are retained here for review.

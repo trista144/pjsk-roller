@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "2.0",
+  "name": "pjsk-structural",
+  "engine": "structural",
+  "canvas": {
+    "width": 1803,
+    "height": 800,
+    "background": "#000000",
+    "fit": "contain"
+  },
+  "constraints": {
+    "totalLayerBudget": 150,
+    "backgroundLayers": 1,
+    "reserveLayers": 10,
+    "textLimit": 60,
+    "maxGlyphHeight": 174
+  },
+  "solver": {
+    "workingWidth": 360,
+    "candidates": 900,
+    "seed": 20261129,
+    "paletteSize": 12,
+    "angles": [
+      0,
+      15,
+      30,
+      45,
+      60,
+      75,
+      90,
+      105,
+      120,
+      135,
+      150,
+      165,
+      180,
+      195,
+      210,
+      225,
+      240,
+      255,
+      270,
+      285,
+      300,
+      315,
+      330,
+      345
+    ],
+    "checkpoints": [
+      40,
+      80,
+      120
+    ]
+  },
+  "glyphs": [
+    "○",
+    "◯",
+    "◖",
+    "◗",
+    "◠",
+    "◡",
+    "(",
+    ")",
+    "∩",
+    "∪",
+    "—",
+    "——",
+    "╱",
+    "╲",
+    "┃",
+    "━",
+    "●"
+  ],
+  "importanceRegions": [],
+  "hybridSettings": {
+    "minShapeSize": 52,
+    "minGlyphHeight": 18,
+    "maxTextLayers": 20,
+    "shapeWarmupLayers": 24,
+    "minRelativeGain": 0.00015,
+    "layerPenalty": 0.00025,
+    "pruneRelativeTolerance": 0.002,
+    "refinementPasses": 2,
+    "contourStrength": 1.5
+  },
+  "gameCalibration": {
+    "status": "unverified",
+    "notes": "图形与文本框均计1层，背景另计。用户已说明图形及文本框均可旋转和平移；图形尺寸、颜色与实际控制量仍需按游戏表现校准。此预设允许长方形、正方形、圆及等腰三角形。"
+  },
+  "vectorSettings": {
+    "paletteSize": 12,
+    "contourTolerance": 1.2,
+    "curveTolerance": 1.5,
+    "minRegionArea": 3,
+    "maxRegions": 128,
+    "maxSegments": 256
+  },
+  "compositionSettings": {
+    "maxRegions": 16,
+    "programsPerRegion": 3,
+    "maxProgramLayers": 12,
+    "seedLayerFraction": 0.65,
+    "subdivisionDepth": 2,
+    "minPieceArea": 6,
+    "templateSettings": {
+      "analysisMaxSide": 64,
+      "optimizationPasses": 2,
+      "maxCandidates": 6,
+      "boundaryWeight": 0.12,
+      "complexityWeight": 0.008,
+      "compileMinIoU": 0.72,
+      "beamWidth": 4,
+      "maxPrimitives": 3,
+      "glyphTrials": 32
+    }
+  }
+}
