@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "name": "pjsk-trial",
+  "canvas": {"width": 1803, "height": 800, "background": "#000000", "fit": "contain"},
+  "constraints": {"totalLayerBudget": 150, "backgroundLayers": 1, "reserveLayers": 10, "textLimit": 60, "maxGlyphHeight": 174},
+  "solver": {"workingWidth": 360, "candidates": 600, "seed": 20261129, "paletteSize": 12, "angles": [0, 90, 180, 270], "checkpoints": [40, 80, 139]},
+  "glyphs": ["●", "■", "▲", "◢", "▰", "—", "(", ")", "╱", "█", "██", "████", "████████", "████████████"],
+  "importanceRegions": [],
+  "gameCalibration": {"status": "unverified", "notes": "150层、60字符和约174px字高取自原项目说明，尚未在本次游戏环境复测。黑底按1层计；字号、字形、旋转和边界裁切仍需实机校准。"}
+}

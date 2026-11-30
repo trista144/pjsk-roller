@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>基础图形组合图谱 · GlyphFlow</title>
+<style>
+:root{font-family:system-ui,sans-serif;color-scheme:light dark;--page:light-dark(#f5fbfa,#132120);--ink:light-dark(#203b39,#e5f4f1);--surface:light-dark(#fff,#1d302e);--line:light-dark(#cde1dc,#48625e)}
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink)}main{max-width:1100px;margin:auto;padding:24px;display:grid;gap:18px}h1,h2,p{margin:0}h1{font-size:24px;font-weight:500}h2{font-size:18px;font-weight:500}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}label{display:grid;gap:6px;min-width:0}select,input,button{font:inherit;color:inherit}select,button{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%}input[type=range]{width:100%}.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1fr);gap:20px;align-items:center}svg{width:100%;height:auto;display:block}.art{background:#f2e6d5;border-radius:12px}.muted{font-size:13px;opacity:.85}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.sample{text-align:left;display:grid;gap:8px}.sample[aria-pressed=true]{outline:2px solid #1caa97;outline-offset:2px}.sample svg{background:#f2e6d5;border-radius:5px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-width:100%;margin:0}a{color:inherit}@media(max-width:600px){main{padding:12px}.stage{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body><main>
+<h1>基础图形组合图谱</h1>
+<p>改变形状、相对位置、尺寸与旋转，观察同一批基础形状可以露出哪些弧线与尖角。</p>
+<div class="controls">
+<label>组合方式<select id="operation"><option value="union">同色并合</option><option value="cover">前景遮挡</option><option value="triple">双底形＋一个遮挡层</option></select></label>
+<label>底形<select id="base"><option value="circle">圆</option><option value="rectangle">长方形</option><option value="square">正方形</option><option value="triangle">等腰三角形</option></select></label>
+<label>第二形<select id="second"><option value="circle">圆</option><option value="rectangle">长方形</option><option value="square">正方形</option><option value="triangle">等腰三角形</option></select></label>
+<label id="extra-row" hidden>另一底形<select id="extra"><option value="circle">圆</option><option value="rectangle">长方形</option><option value="square">正方形</option><option value="triangle">等腰三角形</option></select></label>
+<label>水平偏移 <output id="offset-label"></output><input id="offset" type="range" min="-0.9" max="0.9" step="0.05" value="0.4"></label>
+<label>垂直偏移 <output id="vertical-label"></output><input id="vertical" type="range" min="-0.9" max="0.9" step="0.05" value="0"></label>
+<label>调整尺寸的构件<select id="dimension-target"><option value="base">底形</option><option value="second">第二形</option><option value="extra" id="dimension-extra">另一底形</option></select></label>
+<label>底宽／宽度（旋转前） <output id="width-label"></output><input id="width" type="range" min="20" max="180" step="1" value="112"></label>
+<label>高度（旋转前） <output id="height-label"></output><input id="height" type="range" min="20" max="180" step="1" value="112"></label>
+<label>第二形旋转 <output id="angle-label"></output><input id="angle" type="range" min="0" max="355" step="5" value="0"></label>
+</div>
+<p class="muted" id="dimension-note" aria-live="polite"></p>
+<div class="stage"><svg id="drawing" class="art" viewBox="0 0 260 220" role="img" aria-label="真实基础图形叠放形成的可见轮廓"></svg><div style="display:grid;gap:14px">
+<p id="description" aria-live="polite"></p>
+<label class="row"><input id="show-cover" type="checkbox" checked>显示遮挡层</label>
+<label class="row"><input id="outlines" type="checkbox">显示完整构件边界</label>
+<pre id="program"></pre>
+<p class="muted">米色遮挡层是实际不透明图形，占用图层；它可以与脸或衣服的颜色一致。透明空洞需要正形绕开，或使用实际空心字形。</p>
+</div></div>
+<h2>自动枚举的形状关系</h2>
+<p class="muted">下列样例由四种基础形状两两组合生成。图片拟合时会用轮廓参数继续调整位置、半径、长宽与角度，只选择有用的组合。</p>
+<div id="gallery" class="gallery"></div>
+<p class="muted"><a href="profile.html">回到名片拟合页面</a> · 此页可单独离线打开；拟合页面需要本机服务。</p>
+</main>
+<script>
+(()=>{'use strict';const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
+const names={circle:'圆',rectangle:'长方形',square:'正方形',triangle:'等腰三角形'};
+const kinds=Object.keys(names),controls=['operation','base','second','extra','offset','vertical','dimension-target','angle','show-cover','outlines'];
+const dimensions={base:{width:112,height:112},second:{width:101,height:101},extra:{width:92,height:92}};
+const size=(which,kind)=>[dimensions[which].width,kind==='circle'||kind==='square'?dimensions[which].width:dimensions[which].height];
+const shape=(kind,x,y,w,h,angle,color)=>({kind:'shape',shape:kind,x,y,width:w,height:kind==='circle'||kind==='square'?w:h,angle,color});
+function node(tag,attrs){const n=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);return n}
+function element(item,outline=false){const g=node('g',{transform:`translate(${item.x} ${item.y}) rotate(${item.angle})`});const common={fill:outline?'none':item.color,...(outline?{stroke:'#425b57','stroke-width':1,'stroke-dasharray':'4 3'}:{})};let e;
+ if(item.shape==='circle')e=node('circle',{cx:0,cy:0,r:item.width/2,...common});
+ else if(item.shape==='triangle')e=node('polygon',{points:`0,${-item.height/2} ${-item.width/2},${item.height/2} ${item.width/2},${item.height/2}`,...common});
+ else e=node('rect',{x:-item.width/2,y:-item.height/2,width:item.width,height:item.height,...common});g.append(e);return g}
+function recipe(a,b,operation,offset=.4,angle=0,vertical=0,extra='circle'){const layers=[shape(a,105,110,...size('base',a),0,'#207f79')];
+ if(operation==='triple')layers.push(shape(extra,155,110,...size('extra',extra),0,'#207f79'));
+ const item=shape(b,105+offset*90,110+vertical*90,...size('second',b),angle,operation==='union'?'#207f79':'#f2e6d5');layers.push(item);return layers}
+function syncDimensions(){const which=$('dimension-target').value,kind=$(which).value,[width,height]=size(which,kind),rigid=kind==='circle'||kind==='square';
+ $('width').value=width;$('height').value=height;$('width-label').textContent=width;$('height-label').textContent=height;$('height').disabled=rigid;
+ const targetName={base:'底形',second:'第二形',extra:'另一底形'}[which];
+ $('dimension-note').textContent=`正在调整${targetName}：${names[kind]}。`+(rigid?'圆和正方形保持等宽高；选择等腰三角形或长方形可独立调整宽高。':kind==='triangle'?`底宽和高度独立变化，顶角约 ${(2*Math.atan(width/(2*height))*180/Math.PI).toFixed(1)}°；越窄、越高，尖角越细。`:'宽度和高度独立变化。')}
+function paint(svg,layers,hideCover=false,outlines=false){svg.replaceChildren();layers.forEach((item,index)=>{if(!hideCover||index<layers.length-1)svg.append(element(item))});if(outlines)layers.forEach(item=>svg.append(element(item,true)))}
+function render(){const a=$('base').value,b=$('second').value,op=$('operation').value,offset=Number($('offset').value),angle=Number($('angle').value),vertical=Number($('vertical').value);
+ $('dimension-extra').disabled=op!=='triple';if(op!=='triple'&&$('dimension-target').value==='extra')$('dimension-target').value='base';syncDimensions();const layers=recipe(a,b,op,offset,angle,vertical,$('extra').value);
+ paint($('drawing'),layers,op!=='union'&&!$('show-cover').checked,$('outlines').checked);
+ $('offset-label').textContent=offset.toFixed(2);$('vertical-label').textContent=vertical.toFixed(2);$('angle-label').textContent=angle+'°';$('extra-row').hidden=op!=='triple';
+ $('description').textContent=`${names[a]}${op==='union'?'与':'被'}${names[b]}${op==='union'?'并合':'遮挡'} · ${layers.length} 个真实图层${op==='triple'?'，其中一个遮挡层同时覆盖两个底形':''}。`;
+ $('program').textContent=layers.map((item,index)=>`${index+1}. ${names[item.shape]}  中心(${item.x.toFixed(0)},${item.y.toFixed(0)})  ${item.width.toFixed(0)}×${item.height.toFixed(0)}  ${item.angle}°${index===layers.length-1&&op!=='union'?'  遮挡层':''}`).join('\n');
+ $('show-cover').disabled=op==='union';drawGallery()}
+function drawGallery(){const op=$('operation').value;const gallery=$('gallery');gallery.replaceChildren();for(const a of kinds)for(const b of kinds){const button=document.createElement('button');button.type='button';button.className='sample';button.setAttribute('aria-pressed',String(a===$('base').value&&b===$('second').value));const svg=node('svg',{viewBox:'0 0 260 220','aria-hidden':'true'});paint(svg,recipe(a,b,op,.4,0,0,$('extra').value));const caption=document.createElement('span');caption.textContent=`${names[a]} ${op==='union'?'+':'／遮挡'} ${names[b]}`;button.append(svg,caption);button.addEventListener('click',()=>{$('base').value=a;$('second').value=b;render()});gallery.append(button)}}
+for(const field of ['width','height'])$(field).addEventListener('input',()=>{dimensions[$('dimension-target').value][field]=Number($(field).value);render()});
+controls.forEach(id=>$(id).addEventListener('input',render));render();})();
+</script>
+</body></html>

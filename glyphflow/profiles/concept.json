@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "name": "concept",
+  "canvas": {"width": 1803, "height": 800, "background": "#000000", "fit": "contain"},
+  "constraints": {"totalLayerBudget": 1000, "backgroundLayers": 1, "reserveLayers": 0, "textLimit": 60, "maxGlyphHeight": 320},
+  "solver": {"workingWidth": 360, "candidates": 600, "seed": 20261129, "paletteSize": 12, "angles": [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345], "checkpoints": [150, 480]},
+  "glyphs": ["●", "■", "▲", "◢", "▰", "—", "(", ")", "╱", "█", "██", "████", "████████", "████████████"],
+  "importanceRegions": [],
+  "gameCalibration": {"status": "unverified", "notes": "仅比较字符拼贴效果；允许的层数、字高和旋转不代表游戏开放能力，不是游戏施工成品。"}
+}

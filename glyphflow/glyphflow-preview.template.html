@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GlyphFlow 几何与字符构图预览</title>
+  <style>
+    :root {color-scheme:light dark;font-family:system-ui,sans-serif;--surface:light-dark(#fff,#161616);--ink:light-dark(#191919,#eee);--border:light-dark(#ccc,#555)}
+    body {margin:0;background:var(--surface);color:var(--ink)}
+    main {max-width:1100px;margin:auto;padding:24px;display:grid;gap:16px}
+    h1,p {margin:0} h1 {font-size:20px;font-weight:500}
+    .controls {display:flex;gap:16px;flex-wrap:wrap;align-items:end}
+    label {display:grid;gap:6px;min-width:0}
+    select,textarea,button {font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:8px;max-width:100%;box-sizing:border-box}
+    textarea {width:100%;resize:vertical}
+    svg {width:100%;height:auto;display:block;overflow:hidden}
+    svg.transparent-artboard {background-color:#fff;background-image:linear-gradient(45deg,#e5e9e8 25%,transparent 25%),linear-gradient(-45deg,#e5e9e8 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e5e9e8 75%),linear-gradient(-45deg,transparent 75%,#e5e9e8 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+    input[type=range] {width:100%;margin:0}
+    .bound {fill:none;stroke:#00ffff;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+    .fine {font-size:13px;overflow-wrap:anywhere}
+    .row {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .check {display:flex;gap:6px;align-items:center}
+    .art {font-family:GlyphFlowPreview;font-weight:400;font-kerning:none;font-variant-ligatures:none}
+    a {color:inherit}
+    @media (max-width:480px) {main{padding:12px}.controls{display:grid;grid-template-columns:minmax(0,1fr)}select{width:100%}}
+  </style>
+</head>
+<body>
+<main id="glyphflow-preview">
+  <h1>几何与字符分层构图</h1>
+  <p class="fine"><span id="canvas-mode">浏览器样稿</span> · 游戏图形、字形、尺寸、位置与旋转尚未校准</p>
+  <div class="controls">
+    <label>图层预算<select id="stage"></select></label>
+    <label>查看图层<select id="layer"></select></label>
+    <label class="check"><input id="bounds" type="checkbox">显示各图层边界</label>
+  </div>
+  <svg id="artboard" role="img" aria-labelledby="art-title">
+    <title id="art-title">由基础几何图形和不同大小的真实字体字符组成的图画</title>
+    <rect id="background"></rect>
+    <g id="layers"></g>
+    <g id="selected" aria-hidden="true"></g>
+  </svg>
+  <label>绘制进度 <output id="progress-value"></output><input id="progress" type="range" min="0" step="1"></label>
+  <p class="fine" id="detail" aria-live="polite"></p>
+  <label>当前层文本复制内容<textarea id="copy-text" rows="2" readonly spellcheck="false"></textarea></label>
+  <div class="row"><button id="copy" type="button">复制当前层</button><span id="copy-status" class="fine" aria-live="polite"></span></div>
+  <p class="fine" id="budget"></p>
+  <details id="structure" hidden>
+    <summary>构建路线与误差</summary>
+    <p id="structure-routes" class="fine"></p>
+    <p id="structure-errors" class="fine"></p>
+    <div class="row"><a data-analysis="vector.svg">曲线中间图</a><a data-analysis="structural-report.json">区域路线与误差</a><a data-analysis="composition-programs.json">组合程序与参数</a><a data-analysis="curve-guides.json">局部弧线与角点候选</a></div>
+  </details>
+  <div class="row"><a data-artifact="character-art.svg" href="character-art.svg">当前方案 SVG</a><a data-artifact="placement.csv" href="placement.csv">摆放参考 CSV</a><a data-artifact="scene.json" href="scene.json">结构数据 JSON</a><a data-artifact="report.json" href="report.json">验收报告</a></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const scenes=__SCENES__;
+  const font='__FONT__';
+  const root=document.getElementById('glyphflow-preview');
+  const find=id=>root.querySelector('#'+id);
+  const ns='http://www.w3.org/2000/svg';
+  const style=document.createElement('style');
+  style.textContent=`@font-face{font-family:GlyphFlowPreview;src:url(data:font/ttf;base64,${font}) format('truetype');font-weight:400}`;
+  document.head.append(style);
+  const stage=find('stage'),layer=find('layer'),progress=find('progress'),bounds=find('bounds');
+  let current=scenes.length-1,selected=0,nodes=[];
+  const element=(name,attrs)=>{const node=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);return node};
+  const shapeNames={rectangle:'长方形',square:'正方形',circle:'圆形',triangle:'等腰三角形'};
+  const isShape=item=>item.kind==='shape';
+  const layerName=item=>isShape(item)?`几何·${shapeNames[item.shape]||item.shape}`:`文本·${item.glyph}`;
+  const number=value=>Number.isFinite(value)?value.toFixed(1):'—';
+  const limitsOf=scene=>({backgroundLayers:1,reserveLayers:0,totalLayerBudget:150,...scene.constraints});
+  if(!Array.isArray(scenes)||!scenes.length){find('detail').textContent='暂无构图阶段。';find('copy').disabled=true;return}
+  scenes.forEach((scene,index)=>{
+    const option=document.createElement('option'),limits=limitsOf(scene);
+    const requested=scene.requestedDrawableLayers??scene.requestedTextLayers??scene.layers.length;
+    option.value=index;
+    option.textContent=scene.displayName||`最多 ${requested} 可绘图层 / 实际总层 ${scene.layers.length+limits.backgroundLayers}`;
+    stage.append(option);
+  });
+  function build(){
+    const scene=scenes[current];
+    root.querySelectorAll('[data-artifact]').forEach(link=>{link.setAttribute('href',`${scene.artifactBase||'.'}/${link.dataset.artifact}`)});
+    const analysis=scene.structuralAnalysis,stats=scene.optimization||{};
+    find('structure').hidden=!analysis;
+    if(analysis){
+      root.querySelectorAll('[data-analysis]').forEach(link=>link.setAttribute('href',`${scene.analysisBase||scene.artifactBase||'.'}/${link.dataset.analysis}`));
+      const counts=analysis.routeCounts||{};
+      const routeNames={direct:'直接图形',composite:'组合',glyph:'字形',subdivide:'细分',fallback:'局部近似'};
+      find('structure-routes').textContent=Object.entries(counts).map(([key,value])=>`${routeNames[key]||key} ${value}`).join(' · ');
+      const value=key=>Number.isFinite(stats[key])?stats[key].toFixed(2):'—';
+      find('structure-errors').textContent=`工作图RGB像素误差：原图→曲线 ${value('originalToVectorMse')}；曲线→实际图层 ${value('vectorToLayersMse')}；最终图层→原图 ${value('finalToOriginalMse')}。最终误差直接重放测量，不是前两项之和。`;
+    }
+    stage.value=String(current);
+    find('artboard').setAttribute('viewBox',`0 0 ${scene.canvas.width} ${scene.canvas.height}`);
+    find('background').setAttribute('width',scene.canvas.width);find('background').setAttribute('height',scene.canvas.height);find('background').setAttribute('fill',scene.canvas.background);
+    const transparent=scene.canvas.transparentBackground===true;
+    find('background').style.display=transparent?'none':'';
+    find('artboard').classList.toggle('transparent-artboard',transparent);
+    find('canvas-mode').textContent=transparent?'透明前景 · 棋盘格为预览底纹，不占图层':'不透明构图 · 背景计入预算';
+    find('layers').replaceChildren();layer.replaceChildren();nodes=[];
+    for(const [index,item] of scene.layers.entries()){
+      const option=document.createElement('option');option.value=index;option.textContent=`${index+1} · ${layerName(item)}`;layer.append(option);
+      const group=element('g',{'data-layer-index':index,'data-kind':isShape(item)?'shape':'text',transform:`translate(${item.x} ${item.y}) rotate(${item.angle||0})`});
+      let drawing,width,height;
+      if(isShape(item)){
+        width=item.width;height=item.height;
+        if(item.shape==='circle'){
+          drawing=element('circle',{cx:0,cy:0,r:width/2,fill:item.color});
+        }else if(item.shape==='triangle'){
+          drawing=element('polygon',{points:`0,${-height/2} ${-width/2},${height/2} ${width/2},${height/2}`,fill:item.color});
+        }else if(item.shape==='rectangle'||item.shape==='square'){
+          drawing=element('rect',{x:-width/2,y:-height/2,width,height,fill:item.color});
+        }else{
+          throw new Error(`不支持的几何图形：${item.shape}`);
+        }
+      }else{
+        width=item.inkWidth;height=item.inkHeight;
+        drawing=element('text',{x:item.bx,y:item.by,'font-size':item.size,fill:item.color,class:'art'});
+        drawing.textContent=item.glyph;
+      }
+      const box=element('rect',{x:-width/2,y:-height/2,width,height,class:'bound','aria-hidden':'true'});
+      group.append(drawing,box);find('layers').append(group);nodes.push({group,box});
+      drawing.addEventListener('click',()=>{selected=index;layer.value=index;render()});
+    }
+    selected=Math.min(selected,Math.max(0,scene.layers.length-1));
+    layer.value=String(selected);layer.disabled=!scene.layers.length;
+    progress.max=scene.layers.length;progress.value=scene.layers.length;
+    render();
+  }
+  function render(){
+    const scene=scenes[current],count=Number(progress.value),item=scene.layers[selected];
+    nodes.forEach((node,index)=>{node.group.style.display=index<count?'':'none';node.box.style.display=bounds.checked?'':'none'});
+    find('progress-value').textContent=`${count} / ${scene.layers.length}`;
+    const geometry=item?(isShape(item)?`尺寸 ${number(item.width)}×${number(item.height)} px`:`未旋转墨迹字高 ${number(item.inkHeight)} px`):'';
+    find('detail').textContent=item?`第 ${selected+1} 层「${layerName(item)}」 · ${geometry} · 参考中心 (${number(item.x)}, ${number(item.y)}) · 顺时针旋转 ${item.angle||0}°${selected>=count?' · 尚未绘制':''}`:'纯背景；无需增加可绘图层。';
+    const textLayer=item&&!isShape(item),copyText=find('copy-text');
+    copyText.value=textLayer?(item.code??item.glyph):'';
+    copyText.disabled=!textLayer;
+    copyText.placeholder=item&&isShape(item)?'此层没有文本代码，请在游戏中选用相应基础图形放置。':'';
+    find('copy').disabled=!textLayer;
+    find('copy-status').textContent=item&&isShape(item)?'几何图形层：在游戏中选择对应图形，调整尺寸、旋转和位置。':'';
+    const limits=limitsOf(scene),shapeCount=scene.layers.filter(isShape).length,textCount=scene.layers.length-shapeCount;
+    const planned=scene.layers.length+limits.backgroundLayers+limits.reserveLayers;
+    find('budget').textContent=`预算：${shapeCount} 图形 + ${textCount} 文本 + ${limits.backgroundLayers} 背景 + ${limits.reserveLayers} 预留 = ${planned} / ${limits.totalLayerBudget} 总层数。画布 ${scene.canvas.width}×${scene.canvas.height}。`;
+  }
+  stage.addEventListener('change',()=>{current=Number(stage.value);build()});
+  layer.addEventListener('change',()=>{selected=Number(layer.value);progress.value=Math.max(Number(progress.value),selected+1);render()});
+  bounds.addEventListener('change',render);progress.addEventListener('input',render);
+  find('copy').addEventListener('click',async()=>{
+    const item=scenes[current].layers[selected];
+    if(!item||isShape(item))return;
+    try{await navigator.clipboard.writeText(find('copy-text').value);find('copy-status').textContent='已复制字符和颜色标签。'}
+    catch(_){find('copy-text').focus();find('copy-text').select();find('copy-status').textContent='内容已选中，可手动复制。'}
+  });
+  build();
+})();
+</script>
+</body>
+</html>
